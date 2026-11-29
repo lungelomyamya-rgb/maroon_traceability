@@ -6,8 +6,9 @@ import React, { useState } from 'react';
 import { RegistrationSuccessPanel } from '@/components/registration/RegistrationSuccessPanel';
 import { Button } from '@/components/ui/button';
 import { Card } from '@/components/ui/card';
+import { useStepForm } from '@/hooks/useStepForm';
 import { getRoleDashboardPath, clearLegacyRegistrationLeads } from '@/lib/registrationLeads';
-import { formatRegisterInput } from '@/lib/validation/inputFormatters';
+import { individualStep1Schema, individualStep2Schema } from '@/lib/validation/registerSchemas';
 import {
   RegistrationValidation,
   getFieldClassName,
@@ -16,136 +17,37 @@ import {
 import { useUser } from '@/src/contexts/userContext';
 import type { UserRole } from '@/types/types';
 
+//Step 1 and 2 are checked on blur and Next; step 3 (password and terms) is checked on submit
+const individualStepSchemas = { 1: individualStep1Schema, 2: individualStep2Schema };
 export default function IndividualRegistrationPage() {
   const router = useRouter();
   const [step, setStep] = useState(1);
-  const [formData, setFormData] = useState({
-    firstName: '',
-    lastName: '',
-    email: '',
-    phone: '',
-    password: '',
-    confirmPassword: '',
-    address: '',
-    city: '',
-    province: '',
-    postalCode: '',
-    farmSize: '',
-    livestockType: '',
-    role: '',
-    agreeToTerms: false,
-  });
-
-  const handleChange = (
-    e: React.ChangeEvent<HTMLInputElement | HTMLTextAreaElement | HTMLSelectElement>,
-  ) => {
-    const { name, value, type } = e.target;
-    setFormData((prev) => ({
-      ...prev,
-      [name]:
-        type === 'checkbox'
-          ? (e.target as HTMLInputElement).checked
-          : formatRegisterInput(name, value),
-    }));
-
-    // Clear error for this field when user starts typing
-    if (fieldErrors[name]) {
-      setFieldErrors((prev) => {
-        const newErrors = { ...prev };
-        delete newErrors[name];
-        return newErrors;
-      });
-    }
-  };
+  const { formData, fieldErrors, setFieldErrors, handleChange, handleBlur, validateStep } =
+    useStepForm({
+      initialValues: {
+        firstName: '',
+        lastName: '',
+        email: '',
+        phone: '',
+        password: '',
+        confirmPassword: '',
+        address: '',
+        city: '',
+        province: '',
+        postalCode: '',
+        farmSize: '',
+        livestockType: '',
+        role: '',
+        agreeToTerms: false,
+      },
+      stepSchemas: individualStepSchemas,
+      step,
+    });
 
   const { register, loading } = useUser();
   const [error, setError] = useState<string | null>(null);
   const [isRegistered, setIsRegistered] = useState(false);
   const [dashboardPath, setDashboardPath] = useState('/farmer');
-  const [fieldErrors, setFieldErrors] = useState<Record<string, string>>({});
-
-  // Step 1 rules: Return the errors without showing them, so Next and blur share it
-  const getStep1Errors = (): Record<string, string> => {
-    const errors: Record<string, string> = {};
-
-    const firstNameError = RegistrationValidation.validatePersonName(
-      formData.firstName,
-      'First name',
-    );
-    if (firstNameError) {
-      errors.firstName = firstNameError;
-    }
-
-    const lastNameError = RegistrationValidation.validatePersonName(formData.lastName, 'Last Name');
-    if (lastNameError) {
-      errors.lastName = lastNameError;
-    }
-
-    const emailError = RegistrationValidation.validateEmail(formData.email);
-    if (emailError) {
-      errors.email = emailError;
-    }
-
-    const phoneError = RegistrationValidation.validatePhone(formData.phone);
-    if (phoneError) {
-      errors.phone = phoneError;
-    }
-
-    if (!formData.role) {
-      errors.role = 'Please select a role';
-    }
-
-    return errors;
-  };
-
-  // Step 2 rules: Farm location
-  const getStep2Errors = (): Record<string, string> => {
-    const errors: Record<string, string> = {};
-
-    // Validate farm information fields
-    if (!formData.address.trim()) {
-      errors.address = 'Address is required';
-    }
-    if (!formData.city.trim()) {
-      errors.city = 'City is required';
-    }
-    if (!formData.province) {
-      errors.province = 'Please select a province';
-    }
-
-    const postalError = RegistrationValidation.validatePostalCode(formData.postalCode);
-    if (postalError) {
-      errors.postalCode = postalError;
-    }
-
-    return errors;
-  };
-
-  // Used by the Next buttons: show every error on the step and say whether it may continue
-  const showStepErrors = (stepErrors: Record<string, string>): boolean => {
-    setFieldErrors(stepErrors);
-    return Object.keys(stepErrors).length === 0;
-  };
-
-  // Runs when the user leaves a field: Show or clear only that field's error
-  const handleBlur = (
-    e: React.FocusEvent<HTMLInputElement | HTMLTextAreaElement | HTMLSelectElement>,
-  ) => {
-    if (step !== 1 && step !== 2) {
-      return; // Step 3 (password and terms) is checked on submit
-    }
-    const { name } = e.target;
-    const stepErrors = step === 1 ? getStep1Errors() : getStep2Errors();
-    setFieldErrors((prev) => {
-      const nextErrors = { ...prev };
-      if (stepErrors[name]) {
-        nextErrors[name] = stepErrors[name];
-      } else {
-        delete nextErrors[name];
-      }
-      return nextErrors;
-    });
-  };
 
   const validateStep3 = (): boolean => {
     const errors: Record<string, string> = {};
@@ -357,7 +259,7 @@ export default function IndividualRegistrationPage() {
                     <Button
                       type="button"
                       onClick={() => {
-                        if (showStepErrors(getStep1Errors())) {
+                        if (validateStep()) {
                           setStep(2);
                         }
                       }}
@@ -499,7 +401,7 @@ export default function IndividualRegistrationPage() {
                     <Button
                       type="button"
                       onClick={() => {
-                        if (showStepErrors(getStep2Errors())) {
+                        if (validateStep()) {
                           setStep(3);
                         }
                       }}
