@@ -6,8 +6,9 @@ import { useState } from 'react';
 import { RegistrationSuccessPanel } from '@/components/registration/RegistrationSuccessPanel';
 import { Button } from '@/components/ui/button';
 import { Card } from '@/components/ui/card';
+import { useStepForm } from '@/hooks/useStepForm';
 import { getRoleDashboardPath, clearLegacyRegistrationLeads } from '@/lib/registrationLeads';
-import { formatRegisterInput } from '@/lib/validation/inputFormatters';
+import { commercialStep1Schema, commercialStep2Schema } from '@/lib/validation/registerSchemas';
 import {
   RegistrationValidation,
   getFieldClassName,
@@ -17,172 +18,40 @@ import { useUser } from '@/src/contexts/userContext';
 import type { UserRole } from '@/types/types';
 
 export default function CommercialRegistrationPage() {
+  // Steps 1 and 2 are checked on blur and Next; step 3 (password and terms) is checked on submit
+  const commercialSchemas = { 1: commercialStep1Schema, 2: commercialStep2Schema };
   const router = useRouter();
   const [step, setStep] = useState(1);
-  const [formData, setFormData] = useState({
-    companyName: '',
-    registrationNumber: '',
-    taxNumber: '',
-    vatNumber: '',
-    contactPerson: '',
-    email: '',
-    phone: '',
-    address: '',
-    city: '',
-    province: '',
-    postalCode: '',
-    numberOfEmployees: '',
-    annualRevenue: '',
-    businessType: '',
-    role: '',
-    password: '',
-    confirmPassword: '',
-    agreeToTerms: false,
-  });
-
-  const handleChange = (
-    e: React.ChangeEvent<HTMLInputElement | HTMLTextAreaElement | HTMLSelectElement>,
-  ) => {
-    const { name, value, type } = e.target;
-    const newValue =
-      type === 'checkbox'
-        ? (e.target as HTMLInputElement).checked
-        : formatRegisterInput(name, value);
-
-    setFormData((prev) => ({
-      ...prev,
-      [name]: newValue,
-    }));
-
-    // Clear this field's error while the user fixes it. The whole step is checked on Next.
-    setFieldErrors((prev) => {
-      if (!prev[name]) {
-        return prev;
-      }
-      const remainingErrors = { ...prev };
-      delete remainingErrors[name];
-      return remainingErrors;
+  const { formData, fieldErrors, setFieldErrors, handleChange, handleBlur, validateStep } =
+    useStepForm({
+      initialValues: {
+        companyName: '',
+        registrationNumber: '',
+        taxNumber: '',
+        vatNumber: '',
+        contactPerson: '',
+        email: '',
+        phone: '',
+        address: '',
+        city: '',
+        province: '',
+        postalCode: '',
+        numberOfEmployees: '',
+        annualRevenue: '',
+        businessType: '',
+        role: '',
+        password: '',
+        confirmPassword: '',
+        agreeToTerms: false,
+      },
+      stepSchemas: commercialSchemas,
+      step,
     });
-  };
 
   const { register, loading } = useUser();
   const [error, setError] = useState<string | null>(null);
   const [isRegistered, setIsRegistered] = useState(false);
   const [dashboardPath, setDashboardPath] = useState('/farmer');
-  const [fieldErrors, setFieldErrors] = useState<Record<string, string>>({});
-
-  // Step 1 rules: Returns the errors without showing them, so Next and blur can share it.
-  const getStep1Errors = (): Record<string, string> => {
-    const errors: Record<string, string> = {};
-
-    if (!formData.companyName.trim()) {
-      errors.companyName = 'Company name is required';
-    }
-
-    const regError = RegistrationValidation.validateRegistrationNumber(formData.registrationNumber);
-    if (regError) {
-      errors.registrationNumber = regError;
-    }
-
-    // Tax number is required for commercial registration
-    if (!formData.taxNumber.trim()) {
-      errors.taxNumber = 'Tax number is required';
-    } else {
-      const taxError = RegistrationValidation.validateTaxNumber(formData.taxNumber);
-      if (taxError) {
-        errors.taxNumber = taxError;
-      }
-    }
-
-    const vatError = RegistrationValidation.validateVATNumber(formData.vatNumber);
-    if (vatError) {
-      errors.vatNumber = vatError;
-    }
-
-    const contactError = RegistrationValidation.validatePersonName(
-      formData.contactPerson,
-      'Contact person',
-    );
-    if (contactError) {
-      errors.contactPerson = contactError;
-    }
-
-    const emailError = RegistrationValidation.validateEmail(formData.email);
-    if (emailError) {
-      errors.email = emailError;
-    }
-
-    const phoneError = RegistrationValidation.validatePhone(formData.phone);
-    if (phoneError) {
-      errors.phone = phoneError;
-    }
-
-    if (!formData.role) {
-      errors.role = 'Please select a role';
-    }
-
-    // Validate numberOfEmployees field that's in Step 1
-    if (!formData.numberOfEmployees) {
-      errors.numberOfEmployees = 'Please select number of employees';
-    }
-
-    return errors;
-  };
-
-  // Step 2 rules: businessdetails and location
-  const getStep2Errors = (): Record<string, string> => {
-    const errors: Record<string, string> = {};
-
-    // Business details
-    if (!formData.annualRevenue) {
-      errors.annualRevenue = 'Please select annual revenue';
-    }
-    if (!formData.businessType) {
-      errors.businessType = 'Please select business type';
-    }
-
-    if (!formData.address.trim()) {
-      errors.address = 'Address is required';
-    }
-    if (!formData.city.trim()) {
-      errors.city = 'City is required';
-    }
-    if (!formData.province) {
-      errors.province = 'Please select a province';
-    }
-    const postalError = RegistrationValidation.validatePostalCode(formData.postalCode);
-    if (postalError) {
-      errors.postalCode = postalError;
-    }
-
-    return errors;
-  };
-
-  // Used by the Next button: show every errro on the step and say whether it may continue
-  const showStepErrors = (stepErrors: Record<string, string>): boolean => {
-    setFieldErrors(stepErrors);
-    return Object.keys(stepErrors).length === 0;
-  };
-
-  // Runs when the user leaves a field: show or clear only that field's error
-  const handleBlur = (
-    e: React.FocusEvent<HTMLInputElement | HTMLTextAreaElement | HTMLSelectElement>,
-  ) => {
-    if (step !== 1 && step !== 2) {
-      return; // Step 3 (password and terms) is checked on submit
-    }
-    const { name } = e.target;
-    const stepErrors = step === 1 ? getStep1Errors() : getStep2Errors();
-    setFieldErrors((prev) => {
-      const newErrors = { ...prev };
-      if (stepErrors[name]) {
-        newErrors[name] = stepErrors[name];
-      } else {
-        delete newErrors[name];
-      }
-      return newErrors;
-    });
-  };
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -482,7 +351,7 @@ export default function CommercialRegistrationPage() {
                     <Button
                       type="button"
                       onClick={() => {
-                        if (showStepErrors(getStep1Errors())) {
+                        if (validateStep()) {
                           setStep(2);
                         }
                       }}
@@ -637,7 +506,7 @@ export default function CommercialRegistrationPage() {
                     <Button
                       type="button"
                       onClick={() => {
-                        if (showStepErrors(getStep2Errors())) {
+                        if (validateStep()) {
                           setStep(3);
                         }
                       }}
