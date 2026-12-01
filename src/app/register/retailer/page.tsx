@@ -8,8 +8,9 @@ import { RegistrationSuccessPanel } from '@/components/registration/Registration
 import { Button } from '@/components/ui/button';
 import { Card } from '@/components/ui/card';
 import { DocumentUpload, type DocumentType } from '@/components/ui/document-upload';
+import { useStepForm } from '@/hooks/useStepForm';
 import { getRoleDashboardPath, clearLegacyRegistrationLeads } from '@/lib/registrationLeads';
-import { formatRegisterInput } from '@/lib/validation/inputFormatters';
+import { retailerStep1Schema } from '@/lib/validation/registerSchemas';
 import {
   RegistrationValidation,
   getFieldClassName,
@@ -19,22 +20,30 @@ import { useUser } from '@/src/contexts/userContext';
 import type { UserRole } from '@/types/types';
 
 export default function RetailerRegistrationPage() {
+  // Only step 1 is checked on blur and Next Step 2 (documents) is optional , and step 3
+  // (password and terms) is checked on submit.
+  const retailerStepSchemas = { 1: retailerStep1Schema };
   const router = useRouter();
   const [step, setStep] = useState(1);
-  const [formData, setFormData] = useState({
-    companyName: '',
-    registrationNumber: '',
-    email: '',
-    phone: '',
-    address: '',
-    city: '',
-    postalCode: '',
-    country: 'South Africa',
-    role: '',
-    password: '',
-    confirmPassword: '',
-    agreeToTerms: false,
-  });
+  const { formData, fieldErrors, setFieldErrors, handleChange, handleBlur, validateStep } =
+    useStepForm({
+      initialValues: {
+        companyName: '',
+        registrationNumber: '',
+        email: '',
+        phone: '',
+        address: '',
+        city: '',
+        postalCode: '',
+        country: 'South Africa',
+        role: '',
+        password: '',
+        confirmPassword: '',
+        agreeToTerms: false,
+      },
+      stepSchemas: retailerStepSchemas,
+      step,
+    });
 
   const requiredDocuments: { value: DocumentType; label: string }[] = [
     { value: 'registration', label: 'Company Registration (CIPC)' },
@@ -43,105 +52,10 @@ export default function RetailerRegistrationPage() {
     { value: 'id', label: 'Director\'s ID' },
   ];
 
-  const handleChange = (
-    e: React.ChangeEvent<HTMLInputElement | HTMLTextAreaElement | HTMLSelectElement>,
-  ) => {
-    const { name, value, type } = e.target;
-    setFormData((prev) => ({
-      ...prev,
-      [name]:
-        type === 'checkbox'
-          ? (e.target as HTMLInputElement).checked
-          : formatRegisterInput(name, value),
-    }));
-
-    // Clear error for this field when user starts typing
-    if (fieldErrors[name]) {
-      setFieldErrors((prev) => {
-        const newErrors = { ...prev };
-        delete newErrors[name];
-        return newErrors;
-      });
-    }
-  };
-
   const { register, loading } = useUser();
   const [error, setError] = useState<string | null>(null);
   const [isRegistered, setIsRegistered] = useState(false);
   const [dashboardPath, setDashboardPath] = useState('/retailer');
-  const [fieldErrors, setFieldErrors] = useState<Record<string, string>>({});
-
-  // Step 1 rules: All checked fields are on step 1. Returns the errors without showing them.
-  const getStep1Errors = (): Record<string, string> => {
-    const errors: Record<string, string> = {};
-
-    // Validate business information fields
-    if (!formData.companyName.trim()) {
-      errors.companyName = 'Company name is required';
-    }
-
-    const regError = RegistrationValidation.validateRegistrationNumber(formData.registrationNumber);
-    if (regError) {
-      errors.registrationNumber = regError;
-    }
-
-    const emailError = RegistrationValidation.validateEmail(formData.email);
-    if (emailError) {
-      errors.email = emailError;
-    }
-
-    const phoneError = RegistrationValidation.validatePhone(formData.phone);
-    if (phoneError) {
-      errors.phone = phoneError;
-    }
-
-    if (!formData.role) {
-      errors.role = 'Please select a role';
-    }
-
-    if (!formData.address.trim()) {
-      errors.address = 'Address is required';
-    }
-    if (!formData.city.trim()) {
-      errors.city = 'City is required';
-    }
-    if (!formData.country) {
-      errors.country = 'Country is required';
-    }
-
-    const postalError = RegistrationValidation.validatePostalCode(formData.postalCode);
-    if (postalError) {
-      errors.postalCode = postalError;
-    }
-
-    return errors;
-  };
-
-  // Used by the Next button: Show every error on the step and say whether it may continue
-  const showStepErrors = (stepErrors: Record<string, string>): boolean => {
-    setFieldErrors(stepErrors);
-    return Object.keys(stepErrors).length === 0;
-  };
-
-  // Runs when the user leaves a field: Show or clear only that field's error
-  const handleBlur = (
-    e: React.FocusEvent<HTMLInputElement | HTMLTextAreaElement | HTMLSelectElement>,
-  ) => {
-    if (step !== 1) {
-      return; // Step 2 (documents) is optional; step 3 (password and terms) is checked on submit
-    }
-    const { name } = e.target;
-    const stepErrors = getStep1Errors();
-    setFieldErrors((prev) => {
-      const nextErrors = { ...prev };
-      if (stepErrors[name]) {
-        nextErrors[name] = stepErrors[name];
-      } else {
-        delete nextErrors[name];
-      }
-      return nextErrors;
-    });
-  };
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -403,7 +317,7 @@ export default function RetailerRegistrationPage() {
                     <Button
                       type="button"
                       onClick={() => {
-                        if (showStepErrors(getStep1Errors())) {
+                        if (validateStep()) {
                           setStep(2);
                         }
                       }}
