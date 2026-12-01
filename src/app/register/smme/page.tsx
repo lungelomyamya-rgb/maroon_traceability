@@ -6,8 +6,9 @@ import { useState } from 'react';
 import { RegistrationSuccessPanel } from '@/components/registration/RegistrationSuccessPanel';
 import { Button } from '@/components/ui/button';
 import { Card } from '@/components/ui/card';
+import { useStepForm } from '@/hooks/useStepForm';
 import { getRoleDashboardPath, clearLegacyRegistrationLeads } from '@/lib/registrationLeads';
-import { formatRegisterInput } from '@/lib/validation/inputFormatters';
+import { smmeStep1Schema, smmeStep2Schema } from '@/lib/validation/registerSchemas';
 import {
   RegistrationValidation,
   getFieldClassName,
@@ -17,161 +18,38 @@ import { useUser } from '@/src/contexts/userContext';
 import type { UserRole } from '@/types/types';
 
 export default function SMMERegistrationPage() {
+  // Steps 1 and 2 are checked on blur and Next; step 3 (password and terms) is checked on submit
+  const smmeStepSchemas = { 1: smmeStep1Schema, 2: smmeStep2Schema };
   const router = useRouter();
   const [step, setStep] = useState(1);
-  const [formData, setFormData] = useState({
-    companyName: '',
-    registrationNumber: '',
-    taxNumber: '',
-    contactPerson: '',
-    email: '',
-    phone: '',
-    address: '',
-    city: '',
-    province: '',
-    postalCode: '',
-    numberOfMembers: '',
-    businessType: '',
-    role: '',
-    password: '',
-    confirmPassword: '',
-    agreeToTerms: false,
-  });
-
-  const handleChange = (
-    e: React.ChangeEvent<HTMLInputElement | HTMLTextAreaElement | HTMLSelectElement>,
-  ) => {
-    const { name, value, type } = e.target;
-    const newValue =
-      type === 'checkbox'
-        ? (e.target as HTMLInputElement).checked
-        : formatRegisterInput(name, value);
-
-    setFormData((prev) => ({
-      ...prev,
-      [name]: newValue,
-    }));
-
-    // Clear this field's error while the user fixes it. The whole step is checked on Next.
-    setFieldErrors((prev) => {
-      if (!prev[name]) {
-        return prev;
-      }
-      const remainingErrors = { ...prev };
-      delete remainingErrors[name];
-      return remainingErrors;
+  const { formData, fieldErrors, setFieldErrors, handleChange, handleBlur, validateStep } =
+    useStepForm({
+      initialValues: {
+        companyName: '',
+        registrationNumber: '',
+        taxNumber: '',
+        contactPerson: '',
+        email: '',
+        phone: '',
+        address: '',
+        city: '',
+        province: '',
+        postalCode: '',
+        numberOfMembers: '',
+        businessType: '',
+        role: '',
+        password: '',
+        confirmPassword: '',
+        agreeToTerms: false,
+      },
+      stepSchemas: smmeStepSchemas,
+      step,
     });
-  };
 
   const { register, loading } = useUser();
   const [error, setError] = useState<string | null>(null);
   const [isRegistered, setIsRegistered] = useState(false);
   const [dashboardPath, setDashboardPath] = useState('/farmer');
-  const [fieldErrors, setFieldErrors] = useState<Record<string, string>>({});
-
-  // Step 1 rules: Return the erors without showing them, so Next and blur can share it.
-  const getStep1Errors = (): Record<string, string> => {
-    const errors: Record<string, string> = {};
-
-    // Validate business information fields
-    if (!formData.companyName.trim()) {
-      errors.companyName = 'Company name is required';
-    }
-
-    const regError = RegistrationValidation.validateRegistrationNumber(formData.registrationNumber);
-    if (regError) {
-      errors.registrationNumber = regError;
-    }
-
-    // Tax number is required for SMME registration
-    if (!formData.taxNumber.trim()) {
-      errors.taxNumber = 'Tax number is required';
-    } else {
-      const taxError = RegistrationValidation.validateTaxNumber(formData.taxNumber);
-      if (taxError) {
-        errors.taxNumber = taxError;
-      }
-    }
-
-    const contactError = RegistrationValidation.validatePersonName(
-      formData.contactPerson,
-      'Contact person',
-    );
-    if (contactError) {
-      errors.contactPerson = contactError;
-    }
-
-    const emailError = RegistrationValidation.validateEmail(formData.email);
-    if (emailError) {
-      errors.email = emailError;
-    }
-
-    const phoneError = RegistrationValidation.validatePhone(formData.phone);
-    if (phoneError) {
-      errors.phone = phoneError;
-    }
-
-    if (!formData.role) {
-      errors.role = 'Please select a role';
-    }
-
-    return errors;
-  };
-
-  // Step 2 rules: location and cooperative details
-  const getStep2Errors = (): Record<string, string> => {
-    const errors: Record<string, string> = {};
-
-    if (!formData.address.trim()) {
-      errors.address = 'Address is required';
-    }
-    if (!formData.city.trim()) {
-      errors.city = 'City is required';
-    }
-    if (!formData.province) {
-      errors.province = 'Please select a province';
-    }
-
-    const postalError = RegistrationValidation.validatePostalCode(formData.postalCode);
-    if (postalError) {
-      errors.postalCode = postalError;
-    }
-
-    if (!formData.numberOfMembers) {
-      errors.numberOfMembers = 'Please select number of members';
-    }
-    if (!formData.businessType) {
-      errors.businessType = 'Please select business type';
-    }
-
-    return errors;
-  };
-
-  // Used by the Next button: show every error on the step and say whether it may continue
-  const showStepErrors = (stepErrors: Record<string, string>): boolean => {
-    setFieldErrors(stepErrors);
-    return Object.keys(stepErrors).length === 0;
-  };
-
-  // Run when the user leaves a field: show or clear only that field's error
-  const handleBlur = (
-    e: React.FocusEvent<HTMLInputElement | HTMLTextAreaElement | HTMLSelectElement>,
-  ) => {
-    if (step !== 1 && step !== 2) {
-      return; // Step 3 (password and terms) is checked on submit
-    }
-    const { name } = e.target;
-    const stepErrors = step === 1 ? getStep1Errors() : getStep2Errors();
-    setFieldErrors((prev) => {
-      const newErrors = { ...prev };
-      if (stepErrors[name]) {
-        newErrors[name] = stepErrors[name];
-      } else {
-        delete newErrors[name];
-      }
-      return newErrors;
-    });
-  };
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -422,7 +300,7 @@ export default function SMMERegistrationPage() {
                     <Button
                       type="button"
                       onClick={() => {
-                        if (showStepErrors(getStep1Errors())) {
+                        if (validateStep()) {
                           setStep(2);
                         }
                       }}
@@ -575,7 +453,7 @@ export default function SMMERegistrationPage() {
                     <Button
                       type="button"
                       onClick={() => {
-                        if (showStepErrors(getStep2Errors())) {
+                        if (validateStep()) {
                           setStep(3);
                         }
                       }}
