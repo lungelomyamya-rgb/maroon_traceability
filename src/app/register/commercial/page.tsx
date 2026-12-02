@@ -56,6 +56,14 @@ export default function CommercialRegistrationPage() {
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
 
+    // Enter in a field on steps 1 and 2 submits the form; reat it like the Next button
+    if (step < 3) {
+      if (validateStep()) {
+        setStep(step + 1);
+      }
+      return;
+    }
+
     // Clear previous errors
     setError(null);
     setFieldErrors({});
@@ -80,7 +88,6 @@ export default function CommercialRegistrationPage() {
 
     if (Object.keys(errors).length > 0) {
       setFieldErrors(errors);
-      setError('Please fix the errors below and try again.');
       return;
     }
 
@@ -159,7 +166,7 @@ export default function CommercialRegistrationPage() {
               onContinue={() => router.push(dashboardPath)}
             />
           ) : (
-            <form onSubmit={handleSubmit} className="space-y-6">
+            <form onSubmit={handleSubmit} className="space-y-6" noValidate>
               {step === 1 && (
                 <div className="space-y-6">
                   <div>

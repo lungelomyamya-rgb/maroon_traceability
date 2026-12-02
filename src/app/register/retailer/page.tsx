@@ -60,6 +60,14 @@ export default function RetailerRegistrationPage() {
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
 
+    // Enter in a field on step 1 and 2 submits the form; treat it like the Next button
+    if (step < 3) {
+      if (validateStep()) {
+        setStep(step + 1);
+      }
+      return;
+    }
+
     // Clear previous errors
     setError(null);
     setFieldErrors({});
@@ -84,7 +92,6 @@ export default function RetailerRegistrationPage() {
 
     if (Object.keys(errors).length > 0) {
       setFieldErrors(errors);
-      setError('Please fix the errors below and try again.');
       return;
     }
 
@@ -147,7 +154,7 @@ export default function RetailerRegistrationPage() {
               onContinue={() => router.push(dashboardPath)}
             />
           ) : (
-            <form onSubmit={handleSubmit} className="space-y-6">
+            <form onSubmit={handleSubmit} className="space-y-6" noValidate>
               {step === 1 && (
                 <div className="space-y-6">
                   <h2 className="text-lg font-semibold">Business Information</h2>
