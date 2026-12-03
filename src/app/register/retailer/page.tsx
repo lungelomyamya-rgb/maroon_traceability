@@ -19,10 +19,11 @@ import {
 import { useUser } from '@/src/contexts/userContext';
 import type { UserRole } from '@/types/types';
 
+// Only step 1 is checked on blur and Next Step 2 (documents) is optional , and step 3
+// (password and terms) is checked on submit.
+const retailerStepSchemas = { 1: retailerStep1Schema };
+
 export default function RetailerRegistrationPage() {
-  // Only step 1 is checked on blur and Next Step 2 (documents) is optional , and step 3
-  // (password and terms) is checked on submit.
-  const retailerStepSchemas = { 1: retailerStep1Schema };
   const router = useRouter();
   const [step, setStep] = useState(1);
   const { formData, fieldErrors, setFieldErrors, handleChange, handleBlur, validateStep } =
@@ -30,12 +31,14 @@ export default function RetailerRegistrationPage() {
       initialValues: {
         companyName: '',
         registrationNumber: '',
+        taxNumber: '',
+        contactPerson: '',
         email: '',
         phone: '',
         address: '',
         city: '',
+        province: '',
         postalCode: '',
-        country: 'South Africa',
         role: '',
         password: '',
         confirmPassword: '',
@@ -99,17 +102,18 @@ export default function RetailerRegistrationPage() {
     const registrationData = {
       email: formData.email,
       password: formData.password,
-      name: formData.companyName,
+      name: formData.contactPerson,
       role: formData.role as UserRole,
       additionalData: {
         userType: 'retailer',
         companyName: formData.companyName,
         registrationNumber: formData.registrationNumber,
+        taxNumber: formData.taxNumber,
         phone: formData.phone,
         address: formData.address,
         city: formData.city,
+        province: formData.province,
         postalCode: formData.postalCode,
-        country: formData.country,
         registrationType: 'retailer',
         pricingTier: 'professional_smme',
         plan: 'professional',
@@ -198,6 +202,46 @@ export default function RetailerRegistrationPage() {
                           {fieldErrors.registrationNumber}
                         </p>
                       )}
+                    </div>
+                    <div className="space-y-2">
+                      <label className="block text-sm font-medium" htmlFor="taxNumber">
+                        Tax Number *
+                      </label>
+                      <input
+                        id="taxNumber"
+                        name="taxNumber"
+                        type="text"
+                        inputMode="numeric"
+                        maxLength={10}
+                        required
+                        value={formData.taxNumber}
+                        onChange={handleChange}
+                        onBlur={handleBlur}
+                        className={getFieldClassName(!!fieldErrors.taxNumber)}
+                      />
+                      {fieldErrors.taxNumber && (
+                        <p className="mt-1 text-sm text-red-600">{fieldErrors.taxNumber}</p>
+                      )}
+                      <div>
+                        <div className="space-y-2">
+                          <label className="block text-sm font-medium" htmlFor="contactPerson">
+                            Contact Person *
+                          </label>
+                          <input
+                            id="contactPerson"
+                            name="contactPerson"
+                            type="text"
+                            required
+                            value={formData.contactPerson}
+                            onChange={handleChange}
+                            onBlur={handleBlur}
+                            className={getFieldClassName(!!fieldErrors.contactPerson)}
+                          />
+                          {fieldErrors.contactPerson && (
+                            <p className="mt-1 text-sm text-red-600">{fieldErrors.contactPerson}</p>
+                          )}
+                        </div>
+                      </div>
                     </div>
                     <div className="space-y-2">
                       <label className="block text-sm font-medium" htmlFor="email">
@@ -299,6 +343,34 @@ export default function RetailerRegistrationPage() {
                       )}
                     </div>
                     <div className="space-y-2">
+                      <label className="block text-sm font-medium" htmlFor="province">
+                        Province *
+                      </label>
+                      <select
+                        id="province"
+                        name="province"
+                        required
+                        value={formData.province}
+                        onChange={handleChange}
+                        onBlur={handleBlur}
+                        className={getFieldClassName(!!fieldErrors.province)}
+                      >
+                        <option value="">Select Province</option>
+                        <option value="eastern-cape">Eastern Cape</option>
+                        <option value="free-state">Free State</option>
+                        <option value="gauteng">Gauteng</option>
+                        <option value="kwazulu-natal">KwaZulu-Natal</option>
+                        <option value="limpopo">Limpopo</option>
+                        <option value="mpumalanga">Mpumalanga</option>
+                        <option value="northern-cape">Northern Cape</option>
+                        <option value="north-west">North West</option>
+                        <option value="western-cape">Western Cape</option>
+                      </select>
+                      {fieldErrors.province && (
+                        <p className="mt-1 text-sm text-red-600">{fieldErrors.province}</p>
+                      )}
+                    </div>
+                    <div className="space-y-2">
                       <label className="block text-sm font-medium" htmlFor="postalCode">
                         Postal Code *
                       </label>
@@ -341,7 +413,7 @@ export default function RetailerRegistrationPage() {
                     <h2 className="text-lg font-semibold mb-2">Required Documents (optional)</h2>
                     <p className="text-sm text-muted-foreground">
                       Uploading documents is not required during the demo. Files you add here are
-                      sent or saved, so you can continue without them.
+                      not sent or saved, so you can continue without them.
                     </p>
                   </div>
 
