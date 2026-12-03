@@ -35,9 +35,11 @@ const postalCodeField = fromRule((value) => RegistrationValidation.validatePosta
 const roleField = fromRule(required('Please select a role'));
 const companyNameField = fromRule(required('Company name is required'));
 const registrationNumberField = fromRule((value) =>
-  RegistrationValidation.validateRegistrationNumber(value));
+  RegistrationValidation.validateRegistrationNumber(value),
+);
 const contactPersonField = fromRule((value) =>
-  RegistrationValidation.validatePersonName(value, 'Contact person'));
+  RegistrationValidation.validatePersonName(value, 'Contact person'),
+);
 const addressField = fromRule(required('Address is required'));
 const cityField = fromRule(required('City is required'));
 const provinceField = fromRule(required('Please select a province'));
@@ -45,7 +47,8 @@ const businessTypeField = fromRule(required('Please select business type'));
 
 // Tax number is required on the SMME and commercial forms
 const requiredTaxNumberField = fromRule((value) =>
-  value.trim() ? RegistrationValidation.validateTaxNumber(value) : 'Tax number is required');
+  value.trim() ? RegistrationValidation.validateTaxNumber(value) : 'Tax number is required',
+);
 
 // Individual farmer
 export const individualStep1Schema = z.object({
@@ -109,12 +112,14 @@ export const commercialStep2Schema = z.object({
 export const retailerStep1Schema = z.object({
   companyName: companyNameField,
   registrationNumber: registrationNumberField,
+  taxNumber: requiredTaxNumberField,
+  contactPerson: contactPersonField,
   email: emailField,
   phone: phoneField,
   role: roleField,
   address: addressField,
   city: cityField,
-  country: fromRule(required('Country is required')),
+  province: provinceField,
   postalCode: postalCodeField,
 });
 

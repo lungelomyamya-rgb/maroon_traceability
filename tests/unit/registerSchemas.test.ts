@@ -135,28 +135,9 @@ const stepCases: stepCase[] = [
   {
     stepName: 'retailer step 1',
     schema: retailerStep1Schema,
-    validValues: {
-      companyName: 'Fresh Market',
-      registrationNumber: '2019/654321/07',
-      email: 'orders@example.com',
-      phone: '0211234567',
-      role: 'retailer',
-      address: '5 Long Street',
-      city: 'Cape Town',
-      country: 'South Africa',
-      postalCode: '8001',
-    },
-    emptyFieldErrors: {
-      companyName: 'Company name is required',
-      registrationNumber: 'Registration number is required',
-      email: 'Email is required',
-      phone: 'Phone number is required',
-      role: 'Please select a role',
-      address: 'Address is required',
-      city: 'City is required',
-      country: 'Country is required',
-      postalCode: 'Postal code is required',
-    },
+    // Same company and address blocks as the SMME form
+    validValues: { ...validCompanyDetails, role: 'retailer', ...validAddress },
+    emptyFieldErrors: { ...emptyCompanyErrors, ...emptyAddressErrors },
   },
 ];
 
