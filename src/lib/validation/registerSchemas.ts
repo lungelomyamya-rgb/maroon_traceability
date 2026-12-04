@@ -28,6 +28,20 @@ function required(message: string): FieldRule {
   return (value) => (value.trim() ? null : message);
 }
 
+/**
+ * Rule for a field that may be left empty, but must pass the given rule when filled in.
+ */
+function optional(rule: FieldRule): FieldRule {
+  return (value) => (value.trim() ? rule(value) : null);
+}
+
+/**
+ * Rule for text that must be at least a given length, e.g. names on the profile page.
+ */
+function minimumLength(length: number, message: string): FieldRule {
+  return (value) => (value.trim().length >= length ? null : message);
+}
+
 // Fields shared by several forms
 const emailField = fromRule((value) => RegistrationValidation.validateEmail(value));
 const phoneField = fromRule((value) => RegistrationValidation.validatePhone(value));
@@ -121,6 +135,25 @@ export const retailerStep1Schema = z.object({
   city: cityField,
   province: provinceField,
   postalCode: postalCodeField,
+});
+
+// Profile page edits. Every field is optional (empty or missing is allowed), but anything
+// filled in must pass the same rule as the register forms. Used by the profile page and
+// by PATCH /api/users/[id]/profile, so both check exactly the same things.
+export const profileUpdateSchema = z.object({
+  name: fromRule(optional(minimumLength(2, 'Name must be at least 2 characters long'))).nullish(),
+  phone: fromRule(optional((value) => RegistrationValidation.validatePhone(value))).nullish(),
+  postal_code: fromRule(
+    optional((value) => RegistrationValidation.validatePostalCode(value)),
+  ).nullish(),
+  companyName: fromRule(
+    optional(minimumLength(2, 'Company name must be at least 2 characters long')),
+  ).nullish(),
+  farmSize: fromRule(
+    optional((value) =>
+      Number.isNaN(parseFloat(value)) ? 'Farm size must be a valid number' : null,
+    ),
+  ).nullish(),
 });
 
 /**

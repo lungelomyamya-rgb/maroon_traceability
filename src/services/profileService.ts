@@ -1,7 +1,7 @@
 // src/services/profileService.ts
 // Profile service for managing user profile data
 
-import { RegistrationValidation } from '@/lib/validation/registrationValidation';
+import { getFieldErrors, profileUpdateSchema } from '@/lib/validation/registerSchemas';
 import { UniversalUser } from '@/types/user';
 
 export interface ProfileUpdateData {
@@ -178,7 +178,9 @@ export class ProfileService {
           const errorData = await response.json().catch(() => ({}));
           // The API returns { error: '...' }; fall back to message or the status for other shapes
           throw new Error(
-            errorData.error || errorData.message || `HTTP ${response.status}: ${response.statusText}`,
+            errorData.error ||
+              errorData.message ||
+              `HTTP ${response.status}: ${response.statusText}`,
           );
         }
 
@@ -258,54 +260,7 @@ export class ProfileService {
    * Validate profile data before submission
    */
   static validateProfileData(data: ProfileUpdateData): { isValid: boolean; errors: string[] } {
-    const errors: string[] = [];
-
-    // Name validation
-    if (data.name && data.name.trim().length < 2) {
-      errors.push('Name must be at least 2 characters long');
-    }
-
-    // Email validation
-    if (data.email && !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(data.email)) {
-      errors.push('Please enter a valid email address');
-    }
-
-    // Phone and postal code are optional here, but when filled in they must match the
-    // register form rules: 10-digit local phone, 4-digit postal code
-    if (data.phone) {
-      const phoneError = RegistrationValidation.validatePhone(data.phone);
-      if (phoneError) {
-        errors.push(phoneError);
-      }
-    }
-
-    if (data.postal_code) {
-      const postalError = RegistrationValidation.validatePostalCode(data.postal_code);
-      if (postalError) {
-        errors.push(postalError);
-      }
-    }
-
-    // Business validation
-    if (data.companyName && data.companyName.trim().length < 2) {
-      errors.push('Company name must be at least 2 characters long');
-    }
-
-    // Farm size validation
-    if (data.farmSize && isNaN(parseFloat(data.farmSize))) {
-      errors.push('Farm size must be a valid number');
-    }
-
-    // Number of employees validation
-    if (data.numberOfEmployees && isNaN(parseInt(data.numberOfEmployees))) {
-      errors.push('Number of employees must be a valid number');
-    }
-
-    // Annual revenue validation
-    if (data.annualRevenue && isNaN(parseFloat(data.annualRevenue))) {
-      errors.push('Annual revenue must be a valid number');
-    }
-
+    const errors = Object.values(getFieldErrors(profileUpdateSchema, data));
     return {
       isValid: errors.length === 0,
       errors,

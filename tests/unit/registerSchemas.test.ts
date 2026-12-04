@@ -9,6 +9,7 @@ import {
   getFieldErrors,
   individualStep1Schema,
   individualStep2Schema,
+  profileUpdateSchema,
   retailerStep1Schema,
   smmeStep1Schema,
   smmeStep2Schema,
@@ -210,5 +211,57 @@ describe('registerSchemas', () => {
   it('reports fields that are missing entirely', () => {
     const fieldNames = Object.keys(getFieldErrors(individualStep2Schema, {})).sort();
     expect(fieldNames).toEqual(['address', 'city', 'postalCode', 'province']);
+  });
+
+  describe('profileUpdateSchema', () => {
+    it('allows empty, null and missing fields', () => {
+      expect(getFieldErrors(profileUpdateSchema, {})).toEqual({});
+      expect(
+        getFieldErrors(profileUpdateSchema, {
+          name: '',
+          phone: '',
+          postal_code: '',
+          companyName: '',
+          farmSize: '',
+        })
+      ).toEqual({});
+      expect(getFieldErrors(profileUpdateSchema, { phone: null, postal_code: null })).toEqual({});
+    });
+
+    it('accepts valid values', () => {
+      const values = {
+        name: 'Thandi Dlamini',
+        phone: '0712345678',
+        postal_code: '4001',
+        companyName: 'Green Valley Co-op',
+        farmSize: '12.5',
+      };
+      expect(getFieldErrors(profileUpdateSchema, values)).toEqual({});
+    });
+
+    it.each([
+      ['name', 'T', 'Name must be at least 2 characters long'],
+      [
+        'phone',
+        '+27 21 555 0101',
+        'Please enter a 10-digit phone number starting with 0, e.g. 0712345678',
+      ],
+      ['companyName', 'A', 'Company name must be at least 2 characters long'],
+      ['farmSize', 'big', 'Farm size must be a valid number'],
+    ])('%s "%s" -> :%s"', (fieldName, badValue, expectedMessage) => {
+      expect(getFieldErrors(profileUpdateSchema, { [fieldName]: badValue })).toEqual({
+        [fieldName]: expectedMessage,
+      });
+    });
+
+    it('rejects a phone sent as a number', () => {
+      const errors = getFieldErrors(profileUpdateSchema, { phone: 712345678 });
+      expect(Object.keys(errors)).toEqual(['phone']);
+    });
+
+    it('no longer blocks the drop-down codes saved at registration', () => {
+      const values = { annualRevenue: 'under-1m', numberOfEmployees: '1-10' };
+      expect(getFieldErrors(profileUpdateSchema, values)).toEqual({});
+    });
   });
 });
