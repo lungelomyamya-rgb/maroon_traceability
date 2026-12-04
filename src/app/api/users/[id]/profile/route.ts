@@ -8,7 +8,7 @@ import {
   requireProfileAccess,
 } from '@/lib/auth/auth';
 import { getSupabaseAdmin } from '@/lib/server/supabaseAdmin';
-import { RegistrationValidation } from '@/lib/validation/registrationValidation';
+import { getFieldErrors, profileUpdateSchema } from '@/lib/validation/registerSchemas';
 import { UniversalUser } from '@/types/user';
 
 function readAdditionalData(value: unknown): Record<string, unknown> {
@@ -83,33 +83,19 @@ export async function PATCH(
 
     const body = await request.json();
 
+    // A direct API call can send any JSON; only an object can be a profile update
+    if (!body || typeof body !== 'object' || Array.isArray(body)) {
+      return createAuthErrorResponse('Invalid request body', 400);
+    }
+
+    // Same rules as the profile page (profileUpdateSchema). Reply with the first problem.
+    const firstProfileError = Object.values(getFieldErrors(profileUpdateSchema, body))[0];
+    if (firstProfileError) {
+      return createAuthErrorResponse(firstProfileError, 400);
+    }
+
     // Email is the login identity in Supabase Auth, so this route does not change it
     const { name, phone, address, postal_code, city, province, additional_data } = body;
-
-    if (name && (typeof name !== 'string' || name.trim().length < 2)) {
-      return createAuthErrorResponse('Name must be at least 2 characters long', 400);
-    }
-
-    // Same rules as the register forms. Empty values are allowed: both fields are optional here.
-    if (phone) {
-      const phoneError =
-        typeof phone === 'string'
-          ? RegistrationValidation.validatePhone(phone)
-          : 'Please enter a valid phone number';
-      if (phoneError) {
-      return createAuthErrorResponse(phoneError, 400);
-      }
-    }
-
-    if (postal_code) {
-      const postalError =
-        typeof postal_code === 'string'
-          ? RegistrationValidation.validatePostalCode(postal_code)
-          : 'Please enter a valid postal code';
-      if (postalError) {
-      return createAuthErrorResponse(postalError, 400);
-      }
-    }
 
     // Get existing user from authenticated user (from Supabase)
     const existingUser = authResult.user;
