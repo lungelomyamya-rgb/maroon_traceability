@@ -60,18 +60,17 @@ export async function registerUserWithSupabase(
     };
   }
 
+  // A role inside additionalData is ignored; only the checked top-level role is saved
   const { role: ignoredAdditionalRole, ...safeAdditionalData } = additionalData ?? {};
   void ignoredAdditionalRole;
 
+  // user_metadata is copied into every login token, so it holds only what login and the
+  // handle_new_user trigger need: name and role. The form details are saved in public.users.
   const { data: authData, error: authError } = await admin.auth.admin.createUser({
     email,
     password,
     email_confirm: true,
-    user_metadata: {
-      name,
-      role,
-      ...safeAdditionalData,
-    },
+    user_metadata: { name, role },
   });
 
   if (authError) {
@@ -82,7 +81,11 @@ export async function registerUserWithSupabase(
   }
 
   if (!authData.user) {
-    return { success: false, error: 'Registration failed: no user returned from Supabase', status: 500 };
+    return {
+      success: false,
+      error: 'Registration failed: no user returned from Supabase',
+      status: 500,
+    };
   }
 
   const extractedFields = additionalData
@@ -110,16 +113,15 @@ export async function registerUserWithSupabase(
     city: extractedFields.city ?? null,
     province: extractedFields.province ?? null,
     postal_code: extractedFields.postal_code ?? null,
-    additional_data: additionalData
-      ? {
-          ...additionalData,
-          phone: undefined,
-          address: undefined,
-          city: undefined,
-          province: undefined,
-          postalCode: undefined,
-        }
-      : {},
+    // Contact details have their own columns above, so they are left out here
+    additional_data: {
+      ...safeAdditionalData,
+      phone: undefined,
+      address: undefined,
+      city: undefined,
+      province: undefined,
+      postalCode: undefined,
+    },
   };
 
   const { data: profileRow, error: profileError } = await admin
