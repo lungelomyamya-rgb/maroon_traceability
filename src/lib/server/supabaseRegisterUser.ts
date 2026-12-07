@@ -6,24 +6,49 @@
 import type { AuthUser, RegistrationData } from '@/core/types/adapter';
 import { isSelfServiceRole } from '@/lib/auth/selfServiceRoles';
 import { getSupabaseAdmin } from '@/lib/server/supabaseAdmin';
+import { getFieldErrors, registrationDetailsSchema } from '@/lib/validation/registerSchemas';
+import { RegistrationValidation } from '@/lib/validation/registrationValidation';
 
+/**
+ * Check a signup request with the same rules as the register forms.
+ * The body comes straight from the network, so the types are not trusted: each value's
+ * type is checked before a rule runs on it.
+ */
 function validateRegistrationData(userData: RegistrationData): {
   valid: boolean;
   errors: string[];
 } {
   const errors: string[] = [];
 
-  if (!userData.email || !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(userData.email)) {
-    errors.push('Valid email is required');
+  const emailError =
+    typeof userData.email === 'string'
+      ? RegistrationValidation.validateEmail(userData.email)
+      : 'Email is required';
+  if (emailError) {
+    errors.push(emailError);
   }
-  if (!userData.password || userData.password.length < 8) {
-    errors.push('Password must be at least 8 characters');
+
+  const passwordError =
+    typeof userData.password === 'string'
+      ? RegistrationValidation.validatePassword(userData.password)
+      : 'Password is required';
+  if (passwordError) {
+    errors.push(passwordError);
   }
-  if (!userData.name || userData.name.length < 2) {
+
+  if (typeof userData.name !== 'string' || userData.name.length < 2) {
     errors.push('Name is required');
   }
   if (!userData.role || !isSelfServiceRole(userData.role)) {
     errors.push('Role must be farmer, inspector, logistics, packaging, retailer, or public');
+  }
+
+  // Phone, postal code and business numbers: same rules as the forms (see registerSchema.ts)
+  const additionalData = userData.additionalData;
+  if (!additionalData || typeof additionalData !== 'object' || Array.isArray(additionalData)) {
+    errors.push('Registration details are required');
+  } else {
+    errors.push(...Object.values(getFieldErrors(registrationDetailsSchema, additionalData)));
   }
 
   return { valid: errors.length === 0, errors };

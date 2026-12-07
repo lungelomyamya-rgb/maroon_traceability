@@ -137,6 +137,24 @@ export const retailerStep1Schema = z.object({
   postalCode: postalCodeField,
 });
 
+// Server signup check for the details the register forms send additionalData.
+// Every form sends a phone and postal code, so those are required. The business numbers
+// depend on the form, so they are checked only when sent. A direct POST to the register
+// API can no longer store values the forms would reject.
+export const registrationDetailsSchema = z.object({
+  phone: phoneField,
+  postalCode: postalCodeField,
+  registrationNumber: fromRule(
+    optional((value) => RegistrationValidation.validateRegistrationNumber(value)),
+  ).nullish(),
+  taxNumber: fromRule(
+    optional((value) => RegistrationValidation.validateTaxNumber(value)),
+  ).nullish(),
+  vatNumber: fromRule(
+    optional((value) => RegistrationValidation.validateVATNumber(value)),
+  ).nullish(),
+});
+
 // Profile page edits. Every field is optional (empty or missing is allowed), but anything
 // filled in must pass the same rule as the register forms. Used by the profile page and
 // by PATCH /api/users/[id]/profile, so both check exactly the same things.
