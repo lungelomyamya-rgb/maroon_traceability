@@ -10,6 +10,7 @@ import {
   individualStep1Schema,
   individualStep2Schema,
   profileUpdateSchema,
+  registrationDetailsSchema,
   retailerStep1Schema,
   smmeStep1Schema,
   smmeStep2Schema,
@@ -262,6 +263,46 @@ describe('registerSchemas', () => {
     it('no longer blocks the drop-down codes saved at registration', () => {
       const values = { annualRevenue: 'under-1m', numberOfEmployees: '1-10' };
       expect(getFieldErrors(profileUpdateSchema, values)).toEqual({});
+    });
+  });
+
+  describe('registrationDetailsSchema', () => {
+    const minimumDetails = { phone: '0712345678', postalCode: '4001' };
+
+    it('accepts what the individual form sends', () => {
+      const values = { ...minimumDetails, address: '12 Main Road', farmSize: '20' };
+      expect(getFieldErrors(registrationDetailsSchema, values)).toEqual({});
+    });
+
+    it('requires phone and postal code', () => {
+      const fieldNames = Object.keys(getFieldErrors(registrationDetailsSchema, {})).sort();
+      expect(fieldNames).toEqual(['phone', 'postalCode']);
+    });
+
+    it('allows the business numbers to be empty or missing', () => {
+      const values = { ...minimumDetails, registrationNumber: '', taxNumber: '', vatNumber: null };
+      expect(getFieldErrors(registrationDetailsSchema, values)).toEqual({});
+    });
+
+    it.each([
+      [
+        'phone',
+        '+27 21 555 0101',
+        'Please enter a 10-digit phone number starting with 0, e.g. 0712345678',
+      ],
+      ['postalCode', 'ABCD', 'Please enter a 4-digit postal code'],
+      [
+        'registrationNumber',
+        'REG-2024-001',
+        'Please enter a valid registration number (format: YYYY/NNNNNN/NN, e.g. 2022/123456/01)',
+      ],
+      ['taxNumber', 'TAX-123456', 'Please enter a valid tax number (10 digits)'],
+      ['vatNumber', '5123456789', 'Please enter a valid VAT number (10 digits starting with 4)'],
+    ])('rejects %s "%s"', (fieldName, badValue, expectedMessage) => {
+      const values = { ...minimumDetails, [fieldName]: badValue };
+      expect(getFieldErrors(registrationDetailsSchema, values)).toEqual({
+        [fieldName]: expectedMessage,
+      });
     });
   });
 });
