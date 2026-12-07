@@ -54,7 +54,7 @@ export async function getCurrentUserFromRequest(request: NextRequest): Promise<U
             createdAt: user.created_at,
             updatedAt: user.updated_at || user.created_at,
             phone: profile?.phone ?? user.phone,
-            address: profile?.address ?? user.user_metadata?.address,
+            address: profile?.address,
             ...(profile?.city ? ({city: profile.city } as Partial<UniversalUser>) : {}),
             ...(profile?.province ? ({ province: profile.province } as Partial<UniversalUser>) : {}),
             ...(profile?.postal_code ? ({ postal_code: profile.postal_code } as Partial<UniversalUser>) : {}),

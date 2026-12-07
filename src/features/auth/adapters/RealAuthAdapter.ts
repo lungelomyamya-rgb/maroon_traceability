@@ -519,13 +519,16 @@ export class RealAuthAdapter implements AuthAdapter {
           id: session.user.id,
           email: session.user.email || '',
           name: session.user.user_metadata?.name || session.user.email?.split('@')[0] || 'User',
-          role: session.user || 'public',
-          // Mandatory fields - will need to be filled in by user during profile completion
-          phone: session.user.user_metadata?.phone || '',
-          address: session.user.user_metadata?.address || '',
-          city: session.user.user_metadata?.city || '',
-          province: session.user.user_metadata?.province || '',
-          postal_code: session.user.user_metadata?.postal_code || '',
+          // Only self-service roles may come from metadata (users can edit their own metadata)
+          role: isSelfServiceRole(session.user.user_metadata?.role ?? '')
+            ? session.user.user_metadata.role
+            : 'public',
+          // Contact details are not kept in metadata; the user fills them in on the profile page
+          phone: '',
+          address: '',
+          city: '',
+          province: '',
+          postal_code: '',
           isActive: true,
           createdAt: session.user.created_at,
           updatedAt: session.user.updated_at,
