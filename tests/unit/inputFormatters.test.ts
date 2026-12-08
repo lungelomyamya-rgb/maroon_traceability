@@ -7,7 +7,6 @@ import {
   formatRegistrationNumber,
   keepDigits,
 } from '@/lib/validation/inputFormatters';
-import { Value } from '@radix-ui/react-select';
 
 describe('inputFormatters', () => {
   describe('keepDigits', () => {
